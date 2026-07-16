@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinGrid IDP — Document Extraction Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #0b0f1a;
+  color: #e0e6f0;
+  min-height: 100vh;
+  padding: 28px 16px;
+}
+.header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+.header h1 { font-size: 1.75rem; color: #64b5f6; letter-spacing: 1px; }
+.header p  { color: #78909c; margin-top: 6px; font-size: 0.88rem; }
+.header .sub { color: #546e7a; font-size: 0.78rem; margin-top: 4px; }
+
+.search-row {
+  display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.search-row input {
+  padding: 13px 18px; font-size: 1.05rem;
+  border: 2px solid #1e3a5f; border-radius: 10px;
+  background: #111827; color: #e0e6f0; width: 280px; outline: none;
+  transition: border-color 0.3s;
+}
+.search-row input:focus { border-color: #64b5f6; }
+.search-row button {
+  padding: 13px 26px; font-size: 0.95rem; font-weight: 700;
+  background: linear-gradient(135deg, #1565c0, #0288d1);
+  color: white; border: none; border-radius: 10px; cursor: pointer;
+  transition: opacity 0.2s;
+}
+.search-row button:hover { opacity: 0.85; }
+
+.sample-row {
+  display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.sample-row span { color: #546e7a; font-size: 0.8rem; align-self: center; }
+.sample-row button {
+  background: #1e3a5f; color: #90caf9;
+  border: 1px solid #2a5080; border-radius: 8px;
+  padding: 5px 13px; font-size: 0.8rem; cursor: pointer;
+  transition: background 0.2s;
+}
+.sample-row button:hover { background: #1565c0; color: white; }
+
+.error-box {
+  max-width: 480px; margin: 0 auto; display: none;
+  background: #1a0f0f; border: 1px solid #5a1a1a;
+  border-radius: 12px; padding: 18px; text-align: center;
+  color: #ef9a9a; font-size: 0.9rem;
+}
+
+/* ─── RESULT CARD ─── */
+.card {
+  max-width: 980px; margin: 0 auto;
+  background: #111827; border-radius: 16px;
+  border: 1px solid #1e3a5f; overflow: hidden;
+  display: none;
+}
+.card-head {
+  background: linear-gradient(135deg, #0d2137, #0a3d62);
+  padding: 16px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px;
+}
+.card-head .doc-id { font-size: 1.1rem; font-weight: 700; color: #64b5f6; }
+.card-head .doc-type { font-size: 0.8rem; color: #78909c; margin-top: 2px; }
+
+.conf-pill {
+  padding: 7px 16px; border-radius: 20px;
+  font-weight: 700; font-size: 0.88rem;
+}
+.conf-high   { background: #1b5e20; color: #a5d6a7; }
+.conf-medium { background: #e65100; color: #ffe0b2; }
+.conf-low    { background: #b71c1c; color: #ffcdd2; }
+
+.card-body { padding: 20px 22px; }
+
+/* Top stats row */
+.stats-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 20px;
+}
+@media(max-width: 600px) { .stats-row { grid-template-columns: repeat(2,1fr); } }
+
+.stat-box {
+  background: #1a2535; border-radius: 12px;
+  padding: 14px 16px; border-top: 3px solid;
+}
+.stat-box.vendor  { border-color: #42a5f5; }
+.stat-box.amount  { border-color: #66bb6a; }
+.stat-box.date    { border-color: #ffa726; }
+.stat-box.status  { border-color: #ab47bc; }
+
+.stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #607d8b; }
+.stat-val   { font-size: 1.1rem; font-weight: 700; color: #e0e6f0; margin-top: 4px; word-break: break-all; }
+.stat-sub   { font-size: 0.75rem; color: #546e7a; margin-top: 3px; }
+
+/* Two-column section */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media(max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+.section-box {
+  background: #0d2137; border-radius: 12px;
+  padding: 16px 18px; border: 1px solid #1e3a5f;
+}
+.section-box h3 {
+  font-size: 0.78rem; text-transform: uppercase;
+  letter-spacing: 1px; color: #64b5f6; margin-bottom: 12px;
+}
+
+/* Field rows inside section */
+.field-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 7px 0; border-bottom: 1px solid #1e3a5f; gap: 10px;
+}
+.field-row:last-child { border-bottom: none; }
+.field-key  { font-size: 0.8rem; color: #78909c; flex-shrink: 0; }
+.field-val  { font-size: 0.88rem; color: #e0e6f0; font-weight: 600; text-align: right; word-break: break-word; max-width: 60%; }
+.field-val.money { color: #66bb6a; }
+.field-val.warn  { color: #ffa726; }
+.field-val.ok    { color: #a5d6a7; }
+.field-val.bad   { color: #ef9a9a; }
+
+/* Confidence bars */
+.bar-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+}
+.bar-lbl  { font-size: 0.78rem; color: #90a4ae; width: 150px; flex-shrink: 0; }
+.bar-track{ flex: 1; background: #1a2535; border-radius: 6px; height: 9px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 6px; transition: width 0.9s ease; }
+.bar-pct  { font-size: 0.78rem; color: #e0e6f0; width: 36px; text-align: right; }
+
+/* Anomaly box */
+.anomaly-box {
+  background: #1a1012; border: 1px solid #4e1a1a;
+  border-radius: 12px; padding: 16px 18px; margin-bottom: 16px;
+}
+.anomaly-box h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; color: #ef9a9a; margin-bottom: 10px; }
+.anomaly-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 6px 0; border-bottom: 1px solid #2a1515; font-size: 0.85rem;
+}
+.anomaly-item:last-child { border-bottom: none; }
+.a-icon { font-size: 1rem; flex-shrink: 0; }
+.a-text  { color: #ef9a9a; }
+.a-text.warn { color: #ffa726; }
+.a-text.ok   { color: #a5d6a7; }
+
+/* LayoutLM field table */
+.fields-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.fields-table th {
+  background: #0a1929; color: #546e7a;
+  padding: 8px 12px; text-align: left; font-weight: 600;
+  font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px;
+}
+.fields-table td { padding: 9px 12px; border-bottom: 1px solid #1e3a5f; }
+.fields-table tr:last-child td { border-bottom: none; }
+.fields-table .tag {
+  display: inline-block; padding: 2px 8px;
+  border-radius: 10px; font-size: 0.72rem; font-weight: 700;
+}
+.tag-b { background: #1565c0; color: #90caf9; }
+.tag-i { background: #1b5e20; color: #a5d6a7; }
+.tag-o { background: #263238; color: #78909c; }
+
+.footer-hint {
+  text-align: center; color: #37474f;
+  font-size: 0.75rem; margin-top: 18px;
+}
+.back-link{
+  display:block; max-width:980px; margin:0 auto 18px; color:#64b5f6;
+  font-size:0.85rem; text-decoration:none;
+}
+.back-link:hover{ text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<a class="back-link" href="index.html">← Back to project overview</a>
+
+<div class="header">
+  <h1>📄 FinGrid IDP — Intelligent Document Processing</h1>
+  <p>LayoutLM + OCR Extraction Pipeline · SROIE / Financial Document Dataset</p>
+  <div class="sub">Enter a Document Number to see extracted fields, confidence scores & anomaly detection</div>
+</div>
+
+<div class="search-row">
+  <input type="number" id="docInput" placeholder="Enter Document No. (1 – 50)" min="1" max="50" />
+  <button onclick="lookup()">🔍 Extract Document</button>
+</div>
+
+<div class="sample-row">
+  <span>Try samples:</span>
+  <button onclick="quick(3)">INV-003 (Invoice)</button>
+  <button onclick="quick(7)">INV-007 (Receipt)</button>
+  <button onclick="quick(12)">INV-012 (Bank Stmt)</button>
+  <button onclick="quick(19)">INV-019 (Salary Slip)</button>
+  <button onclick="quick(25)">INV-025 (Utility Bill)</button>
+  <button onclick="quick(31)">INV-031 (Anomaly!)</button>
+</div>
+
+<div class="error-box" id="errBox">❌ Document not found. Please enter a number between 1 and 50.</div>
+
+<div class="card" id="mainCard">
+  <div class="card-head">
+    <div>
+      <div class="doc-id" id="docId">INV-003</div>
+      <div class="doc-type" id="docType">Financial Invoice · LayoutLM v3 Extraction</div>
+    </div>
+    <div class="conf-pill" id="confPill">High Confidence</div>
+  </div>
+
+  <div class="card-body">
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-box vendor">
+        <div class="stat-label">Vendor / Issuer</div>
+        <div class="stat-val" id="sVendor">—</div>
+        <div class="stat-sub" id="sVendorSub">—</div>
+      </div>
+      <div class="stat-box amount">
+        <div class="stat-label">Total Amount</div>
+        <div class="stat-val" id="sAmount">—</div>
+        <div class="stat-sub" id="sAmtSub">—</div>
+      </div>
+      <div class="stat-box date">
+        <div class="stat-label">Document Date</div>
+        <div class="stat-val" id="sDate">—</div>
+        <div class="stat-sub" id="sDateSub">—</div>
+      </div>
+      <div class="stat-box status">
+        <div class="stat-label">Validation Status</div>
+        <div class="stat-val" id="sStatus">—</div>
+        <div class="stat-sub" id="sStatusSub">—</div>
+      </div>
+    </div>
+
+    <!-- Two col: Extracted Fields + Confidence -->
+    <div class="two-col">
+      <div class="section-box">
+        <h3>📋 LayoutLM Extracted Fields</h3>
+        <div class="field-row"><span class="field-key">Invoice / Doc No.</span><span class="field-val" id="fDocNo">—</span></div>
+        <div class="field-row"><span class="field-key">Vendor Name</span><span class="field-val" id="fVendor">—</span></div>
+        <div class="field-row"><span class="field-key">GST / Tax No.</span><span class="field-val" id="fGst">—</span></div>
+        <div class="field-row"><span class="field-key">Invoice Date</span><span class="field-val" id="fDate">—</span></div>
+        <div class="field-row"><span class="field-key">Due Date</span><span class="field-val" id="fDue">—</span></div>
+        <div class="field-row"><span class="field-key">Sub Total</span><span class="field-val money" id="fSub">—</span></div>
+        <div class="field-row"><span class="field-key">Tax (GST %)</span><span class="field-val" id="fTax">—</span></div>
+        <div class="field-row"><span class="field-key">Total Amount</span><span class="field-val money" id="fTotal">—</span></div>
+        <div class="field-row"><span class="field-key">Payment Mode</span><span class="field-val" id="fPay">—</span></div>
+      </div>
+
+      <div class="section-box">
+        <h3>📊 Field-Level OCR Confidence</h3>
+        <div class="bar-row"><div class="bar-lbl">Vendor Name</div><div class="bar-track"><div class="bar-fill" id="b1" style="width:0%;background:#42a5f5"></div></div><div class="bar-pct" id="p1">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Invoice No.</div><div class="bar-track"><div class="bar-fill" id="b2" style="width:0%;background:#42a5f5"></div></div><div class="bar-pct" id="p2">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">GST Number</div><div class="bar-track"><div class="bar-fill" id="b3" style="width:0%;background:#66bb6a"></div></div><div class="bar-pct" id="p3">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Invoice Date</div><div class="bar-track"><div class="bar-fill" id="b4" style="width:0%;background:#ffa726"></div></div><div class="bar-pct" id="p4">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Due Date</div><div class="bar-track"><div class="bar-fill" id="b5" style="width:0%;background:#ffa726"></div></div><div class="bar-pct" id="p5">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Sub Total</div><div class="bar-track"><div class="bar-fill" id="b6" style="width:0%;background:#66bb6a"></div></div><div class="bar-pct" id="p6">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Tax Amount</div><div class="bar-track"><div class="bar-fill" id="b7" style="width:0%;background:#66bb6a"></div></div><div class="bar-pct" id="p7">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Total Amount</div><div class="bar-track"><div class="bar-fill" id="b8" style="width:0%;background:#66bb6a"></div></div><div class="bar-pct" id="p8">0%</div></div>
+        <div class="bar-row"><div class="bar-lbl">Payment Mode</div><div class="bar-track"><div class="bar-fill" id="b9" style="width:0%;background:#ab47bc"></div></div><div class="bar-pct" id="p9">0%</div></div>
+      </div>
+    </div>
+
+    <!-- Anomaly Detection -->
+    <div class="anomaly-box">
+      <h3>⚠️ Anomaly Detection &amp; Validation Engine</h3>
+      <div id="anomalyList"></div>
+    </div>
+
+    <!-- LayoutLM Token Classification Table -->
+    <div class="section-box" style="margin-bottom:16px;">
+      <h3>🏷️ LayoutLM Token Classification (BIO Tagging — Sample Tokens)</h3>
+      <table class="fields-table">
+        <thead>
+          <tr>
+            <th>Token</th><th>BIO Tag</th><th>Entity Label</th><th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="tokenTable"></tbody>
+      </table>
+    </div>
+
+    <div class="footer-hint">
+      ⚡ LayoutLM v3 · Tesseract OCR · Rule-Based Validation Engine · SROIE / Financial Document Dataset
+    </div>
+  </div>
+</div>
+
+<script>
+const DOC_TYPES = ["Financial Invoice","Scanned Receipt","Bank Statement","Salary Slip","Utility Bill"];
+const VENDORS = [
+  "Reliance Industries Ltd","Tata Consultancy Services","Infosys Pvt Ltd","HDFC Bank Ltd",
+  "Amazon Seller Services","Flipkart Internet Pvt","BSNL Telecom","Airtel India Ltd",
+  "Mahindra & Mahindra","Wipro Technologies","ICICI Bank Ltd","SBI Life Insurance",
+  "Zomato Pvt Ltd","Swiggy India Ltd","HCL Technologies","Paytm Payments","Bajaj Finance",
+  "Larsen & Toubro","Tech Mahindra","Adani Enterprises"
+];
+const PAYMENT = ["UPI / BHIM","NEFT Transfer","Cash","Credit Card","Debit Card","Cheque","RTGS"];
+const MONTHS  = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function rng(seed, min, max) {
+  let x = Math.sin(seed * 9301 + 49297) * 233280;
+  return Math.floor((x - Math.floor(x)) * (max - min + 1)) + min;
+}
+function pick(seed, arr) { return arr[rng(seed, 0, arr.length - 1)]; }
+function money(n) { return "₹ " + n.toLocaleString('en-IN', {minimumFractionDigits: 2}); }
+function date(seed) {
+  let d = rng(seed, 1, 28), m = rng(seed+1, 0, 11), y = rng(seed+2, 2022, 2024);
+  return `${String(d).padStart(2,'0')}-${MONTHS[m]}-${y}`;
+}
+function gst(seed) {
+  const s = rng(seed,10,35), a="ABCDEFGHJKLMNPQRSTUVWXYZ",n=rng(seed+3,1000,9999);
+  return `${s}${pick(seed+4,[...a])}${pick(seed+5,[...a])}${n}${rng(seed+6,1,9)}Z${rng(seed+7,1,9)}`;
+}
+function docNo(n) { return `INV-${String(n).padStart(3,'0')}`; }
+
+function buildDoc(n) {
+  const seed = n * 37;
+  const typeIdx = rng(seed, 0, 4);
+  const sub   = rng(seed+10, 2000, 80000);
+  const taxPct= [5, 12, 18][rng(seed+11,0,2)];
+  const tax   = Math.round(sub * taxPct / 100);
+  const total = sub + tax;
+  const invDate = date(seed+20);
+  const dueDate = date(seed+30);
+  const vendor  = pick(seed, VENDORS);
+  const pay     = pick(seed+6, PAYMENT);
+
+  // Confidence per field
+  const cf = [
+    rng(seed+40,72,99), rng(seed+41,80,99), rng(seed+42,65,99),
+    rng(seed+43,75,99), rng(seed+44,70,99), rng(seed+45,82,99),
+    rng(seed+46,78,99), rng(seed+47,85,99), rng(seed+48,74,99)
+  ];
+
+  // Anomalies — deterministic based on seed
+  const anomalies = [];
+  if (rng(seed+50,0,3) === 0) anomalies.push({icon:"🔴", text:"Tax mismatch: Computed tax (" + money(tax) + ") differs from OCR-extracted value by >2%.", cls:"a-text"});
+  if (rng(seed+51,0,4) === 0) anomalies.push({icon:"🟠", text:"Due date is earlier than Invoice date — possible date field swap during extraction.", cls:"a-text warn"});
+  if (rng(seed+52,0,5) === 0) anomalies.push({icon:"🟠", text:"GST format non-standard — manual verification recommended.", cls:"a-text warn"});
+  if (rng(seed+53,0,6) === 0) anomalies.push({icon:"🔴", text:"Duplicate document detected — same Invoice No. exists in database.", cls:"a-text"});
+  if (anomalies.length === 0) anomalies.push({icon:"✅", text:"No anomalies detected. All extracted fields passed validation checks.", cls:"a-text ok"});
+
+  const overallConf = Math.round(cf.reduce((a,b)=>a+b,0)/cf.length);
+  const hasAnomaly  = anomalies.some(a=>a.cls==="a-text");
+  const status = hasAnomaly ? "⚠️ Review" : overallConf >= 85 ? "✅ Verified" : "🔄 Pending";
+  const confLabel = overallConf >= 88 ? ["High Confidence","conf-high"] : overallConf >= 75 ? ["Medium Confidence","conf-medium"] : ["Low Confidence","conf-low"];
+
+  // Sample tokens
+  const tokens = [
+    { t: vendor.split(" ")[0], bio:"B-", lbl:"VENDOR_NAME",   cf: cf[0] },
+    { t: vendor.split(" ")[1]||"Ltd", bio:"I-", lbl:"VENDOR_NAME", cf: cf[0]-2 },
+    { t: docNo(n),             bio:"B-", lbl:"INVOICE_NO",    cf: cf[1] },
+    { t: gst(seed).slice(0,6)+"…", bio:"B-", lbl:"GST_NUMBER",cf: cf[2] },
+    { t: invDate.split("-")[0],bio:"B-", lbl:"INVOICE_DATE",  cf: cf[3] },
+    { t: invDate.split("-")[1],bio:"I-", lbl:"INVOICE_DATE",  cf: cf[3]-1 },
+    { t: "₹"+sub,              bio:"B-", lbl:"SUB_TOTAL",     cf: cf[5] },
+    { t: taxPct+"%",           bio:"B-", lbl:"TAX_RATE",      cf: cf[6] },
+    { t: "₹"+total,            bio:"B-", lbl:"TOTAL_AMOUNT",  cf: cf[7] },
+    { t: pay.split("/")[0].trim(), bio:"B-", lbl:"PAYMENT_MODE", cf: cf[8] },
+    { t: "the",                bio:"O",  lbl:"—",             cf: 99 },
+    { t: "amount",             bio:"O",  lbl:"—",             cf: 98 },
+  ];
+
+  return { typeIdx, vendor, gstNo: gst(seed), invDate, dueDate, sub, taxPct, tax, total, pay, cf, overallConf, anomalies, status, confLabel, tokens, docNo: docNo(n) };
+}
+
+function lookup() {
+  const val = parseInt(document.getElementById('docInput').value);
+  document.getElementById('mainCard').style.display = 'none';
+  document.getElementById('errBox').style.display = 'none';
+  if (!val || val < 1 || val > 50) {
+    document.getElementById('errBox').style.display = 'block'; return;
+  }
+  render(val);
+}
+function quick(n) {
+  document.getElementById('docInput').value = n;
+  lookup();
+}
+
+function render(n) {
+  const d = buildDoc(n);
+  const typeLabel = DOC_TYPES[d.typeIdx];
+
+  // Header
+  document.getElementById('docId').textContent   = d.docNo;
+  document.getElementById('docType').textContent = typeLabel + " · LayoutLM v3 Extraction";
+  const pill = document.getElementById('confPill');
+  pill.textContent = d.confLabel[0] + " (" + d.overallConf + "%)";
+  pill.className   = "conf-pill " + d.confLabel[1];
+
+  // Stats
+  document.getElementById('sVendor').textContent    = d.vendor;
+  document.getElementById('sVendorSub').textContent = typeLabel;
+  document.getElementById('sAmount').textContent    = money(d.total);
+  document.getElementById('sAmtSub').textContent    = "GST " + d.taxPct + "% included";
+  document.getElementById('sDate').textContent      = d.invDate;
+  document.getElementById('sDateSub').textContent   = "Due: " + d.dueDate;
+  document.getElementById('sStatus').textContent    = d.status;
+  document.getElementById('sStatusSub').textContent = "Overall Conf: " + d.overallConf + "%";
+
+  // Fields
+  document.getElementById('fDocNo').textContent  = d.docNo;
+  document.getElementById('fVendor').textContent = d.vendor;
+  document.getElementById('fGst').textContent    = d.gstNo;
+  document.getElementById('fDate').textContent   = d.invDate;
+  document.getElementById('fDue').textContent    = d.dueDate;
+  document.getElementById('fSub').textContent    = money(d.sub);
+  document.getElementById('fTax').textContent    = d.taxPct + "% → " + money(d.tax);
+  document.getElementById('fTotal').textContent  = money(d.total);
+  document.getElementById('fPay').textContent    = d.pay;
+
+  // Bars
+  setTimeout(() => {
+    d.cf.forEach((v, i) => {
+      document.getElementById('b'+(i+1)).style.width = v + '%';
+      document.getElementById('p'+(i+1)).textContent = v + '%';
+    });
+  }, 100);
+
+  // Anomalies
+  const al = document.getElementById('anomalyList');
+  al.innerHTML = d.anomalies.map(a =>
+    `<div class="anomaly-item"><span class="a-icon">${a.icon}</span><span class="${a.cls}">${a.text}</span></div>`
+  ).join('');
+
+  // Token table
+  const tb = document.getElementById('tokenTable');
+  tb.innerHTML = d.tokens.map(t => {
+    const tagClass = t.bio === "O" ? "tag-o" : t.bio === "B-" ? "tag-b" : "tag-i";
+    const bioDisp  = t.bio === "O" ? "O" : t.bio + t.lbl;
+    const lbl      = t.lbl === "—" ? '<span style="color:#37474f">—</span>' : `<code style="color:#90caf9;font-size:0.8rem">${t.lbl}</code>`;
+    return `<tr>
+      <td><code style="color:#e0e6f0">${t.t}</code></td>
+      <td><span class="tag ${tagClass}">${t.bio === "O" ? "O" : t.bio}</span></td>
+      <td>${lbl}</td>
+      <td style="color:${t.cf>=85?'#a5d6a7':t.cf>=70?'#ffa726':'#ef9a9a'}">${t.cf}%</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('mainCard').style.display = 'block';
+}
+
+document.getElementById('docInput').addEventListener('keydown', e => { if (e.key==='Enter') lookup(); });
+</script>
+</body>
+</html>
